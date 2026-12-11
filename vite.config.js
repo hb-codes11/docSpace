@@ -115,10 +115,25 @@ function browserPolicy(mode) {
     accountOrigin = ' ' + url.origin;
   }
 
-  // In production, allow Supabase if configured, otherwise allow https: for Supabase
+  // CSP without COOP/COEP (those are HTTP headers in _headers)
   const connectSrc = accountOrigin 
-    ? `"connect-src 'self'" + accountOrigin`
-    : `"connect-src 'self' https:"`;
+    ? "connect-src 'self'" + accountOrigin
+    : "connect-src 'self' https:";
+
+  const csp = [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' blob: data:",
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    connectSrc,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "object-src 'none'",
+  ].join('; ');
 
   return {
     name: 'docspace-browser-policy',
@@ -130,20 +145,7 @@ function browserPolicy(mode) {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: [
-              "default-src 'none'",
-              "script-src 'self'",
-              "style-src 'self' 'unsafe-inline'",
-              "font-src 'self'",
-              "img-src 'self' blob: data:",
-              "media-src 'self' blob:",
-              "worker-src 'self' blob:",
-              "manifest-src 'self'",
-              connectSrc,
-              "base-uri 'none'",
-              "form-action 'none'",
-              "object-src 'none'",
-            ].join('; '),
+            content: csp,
           },
           injectTo: 'head-prepend',
         }];
