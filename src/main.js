@@ -12,6 +12,11 @@ import { bindTheme, bindInstall } from './app-settings.js';
 import { icons, iconMarkup } from './icons.js';
 import { mountInteractions } from './components/interactions.jsx';
 import { checkClientRateLimit } from './rate-limiter.js';
+import { renderPrivacyAudit, mountPrivacyAudit } from './components/privacy-audit.js';
+import { mountProgressRing, updateProgressRing, hideProgressRing } from './components/react-bits/ProgressRingWrapper.jsx';
+import { mountKeyboardShortcuts } from './components/react-bits/KeyboardShortcuts.jsx';
+import { mountOnboardingTour } from './components/react-bits/OnboardingTour.jsx';
+import { mountConfetti } from './components/react-bits/Confetti.jsx';
 
 import mergeIcon from 'lucide-static/icons/layers-2.svg?raw';
 import uploadIcon from 'lucide-static/icons/upload-cloud.svg?raw';
@@ -56,6 +61,7 @@ app.innerHTML = `
     </a>
     <nav class="top-nav" aria-label="Main Navigation">
       <a class="nav-link" href="#tools-section">Tools</a>
+      <a href="#privacy-audit" class="nav-link" id="nav-privacy-audit">Privacy Audit</a>
       <a href="#privacy" class="nav-link" id="nav-privacy">Privacy</a>
       <a href="#about" class="nav-link" id="nav-about">About</a>
     </nav>
@@ -80,6 +86,20 @@ app.innerHTML = `
   <div class="hero-intro">
     <p>Merge, scan, sign, and convert.<br> Your everyday paperwork, handled here.</p>
     <span class="privacy-note">${iconMarkup(shieldIcon)} Files stay on your device</span>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <span class="hero-stat-value">14</span>
+        <span class="hero-stat-label">Tools</span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-value">100%</span>
+        <span class="hero-stat-label">Local</span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-value">0</span>
+        <span class="hero-stat-label">Tracking</span>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -119,6 +139,7 @@ app.innerHTML = `
     <div class="drop" id="drop" role="region" aria-label="File upload area">
       <span class="upload-icon" aria-hidden="true">${uploadIcon}</span>
       <strong id="drop-title">Drop PDF files here</strong>
+      <span class="drop-subtitle" id="drop-subtitle">or click to browse</span>
       <span class="limit">Up to 100 MB and 500 pages per job</span>
       <div class="file-actions">
         <button class="primary" id="take-photo" type="button" hidden>${iconMarkup(cameraIcon)} Open camera</button>
@@ -193,6 +214,7 @@ app.innerHTML = `
 
     <div class="result">
       <p id="status" role="status" aria-live="polite"></p>
+      <div id="progress-ring-container" hidden></div>
       <button class="outline" id="reload-tool" hidden>${iconMarkup(icons.reset)} Reload docSpace</button>
       <button class="primary" id="process" hidden></button>
       <button class="outline" id="cancel" hidden>${iconMarkup(icons.remove)} Cancel</button>
@@ -421,6 +443,12 @@ app.innerHTML = `
     <button type="button" class="primary" id="close-legal">Close</button>
   </div>
 </dialog>
+
+<div id="shortcuts-dialog-container"></div>
+
+<div id="onboarding-tour-container"></div>
+
+<div id="confetti-container"></div>
 `;
 
 const $ = id => document.getElementById(id);
@@ -437,6 +465,26 @@ const delivery = bindDelivery({
   download,
   nameInput: outputName,
   browse: $('browse'),
+});
+
+// Progress ring for processing feedback
+const progressRingContainer = $('progress-ring-container');
+mountProgressRing(progressRingContainer);
+
+// Cleanup on page unload - revoke object URLs and clear workspace
+window.addEventListener('beforeunload', () => {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  for (const url of scanPreviews.values()) URL.revokeObjectURL(url);
+  scanPreviews.clear();
+  scanEdits.clear();
+  // Clear any IndexedDB caches if used in future
+  if (window.indexedDB?.databases) {
+    indexedDB.databases().then(dbs => {
+      for (const db of dbs) {
+        if (db.name?.startsWith('docspace-')) indexedDB.deleteDatabase(db.name);
+      }
+    }).catch(() => {});
+  }
 });
 
 const pagePicker = createPagePicker({
@@ -457,6 +505,7 @@ function openLegalModal(content) {
 
 $('close-legal').onclick = () => legalDialog.close();
 $('nav-privacy')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(privacyPolicyContent); });
+$('nav-privacy-audit')?.addEventListener('click', e => { e.preventDefault(); chooseTool('privacy-audit'); });
 $('nav-about')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(aboutContent); });
 $('link-privacy')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(privacyPolicyContent); });
 $('link-terms')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(termsOfServiceContent); });
@@ -492,14 +541,14 @@ function report(message, error = false) {
 }
 
 function chooseTool(value, navigate = true) {
-  if (!Object.hasOwn(tools, value) || value === mode || job) return;
+  if (!Object.hasOwn(tools, value) && value !== 'privacy-audit' || value === mode || job) return;
   if ($('scan-camera').open) $('scan-camera').close();
   resetDocumentOptions();
-  if (tools[mode].kind !== tools[value].kind) files = [];
+  if (tools[mode]?.kind !== tools[value]?.kind) files = [];
   clearSnapshot = undefined;
   clearEpoch++;
   mode = value;
-  if (!tools[mode].multiple) files = files.slice(0, 1);
+  if (!tools[mode]?.multiple) files = files.slice(0, 1);
   $('pages').value = '';
   $('separate').checked = false;
   resetPagePicker();
@@ -542,7 +591,54 @@ window.addEventListener('popstate', () => {
   }
 });
 
+function renderPrivacyAuditMode() {
+  // Hide tool-specific UI
+  $('drop').hidden = true;
+  $('queue-toolbar').hidden = true;
+  $('queue').hidden = true;
+  $('page-tools').hidden = true;
+  $('page-grid').hidden = true;
+  $('split-options').hidden = true;
+  $('image-options').hidden = true;
+  $('stamp-options').hidden = true;
+  $('sign-options').hidden = true;
+  $('scan-options').hidden = true;
+  $('process').hidden = true;
+  $('cancel').hidden = true;
+  $('save-options').hidden = true;
+  $('continue-options').hidden = true;
+  $('reload-tool').hidden = true;
+  $('take-photo').hidden = true;
+  $('browse').hidden = true;
+  $('find-tool').disabled = true;
+  $('workbench-icon').hidden = true;
+  $('tool-title').textContent = 'Privacy Audit';
+  $('tool-hint').textContent = 'Real-time verification of docSpace privacy architecture';
+
+  // Update nav buttons
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed', 'false');
+    button.disabled = false;
+  }
+
+  // Render privacy audit content in landing area
+  const container = $('landing-content');
+  if (container) {
+    container.innerHTML = renderPrivacyAudit();
+    // Mount the interactive checks
+    setTimeout(() => mountPrivacyAudit(), 0);
+  }
+
+  interactions?.update({ busy: false, canClear: false, resetKey: clearEpoch });
+}
+
 function render(focusIndex, action) {
+  // Handle privacy-audit mode specially
+  if (mode === 'privacy-audit') {
+    renderPrivacyAuditMode();
+    return;
+  }
+
   const tool = tools[mode];
   if ($('workbench-icon').dataset.tool !== mode) {
     $('workbench-icon').innerHTML = iconMarkup(tool.icon);
@@ -555,6 +651,7 @@ function render(focusIndex, action) {
   const kind = tool.kind ?? (tool.multiple ? 'PDFs' : 'PDF');
   $('browse').innerHTML = iconMarkup(icons.plus) + '<span>Choose ' + kind + '</span>';
   $('drop-title').textContent = mode === 'scan' ? 'Add a photo for each page' : 'Drop ' + kind + ' here';
+  $('drop-subtitle').textContent = mode === 'scan' ? 'Tap to open camera or choose photos' : 'or click to browse';
   $('browse').disabled = Boolean(job);
   $('browse').className = mode === 'scan' ? 'outline' : 'primary';
   $('take-photo').hidden = mode !== 'scan';
@@ -781,6 +878,7 @@ function stop() {
   job?.cancel();
   job = undefined;
   clearTimeout(timer);
+  hideProgressRing();
   render();
 }
 
@@ -811,6 +909,9 @@ function finish(data) {
   report('Your download is ready.');
   outputName.focus();
   outputName.select();
+
+  // Trigger confetti celebration
+  triggerConfetti();
 
   // If user is logged in, asynchronously record tool usage in Supabase with RLS
   if (session && account) {
@@ -962,7 +1063,15 @@ function startWorker(data) {
   const current = job;
   const cancel = current.cancel;
   current.cancel = () => { cancel(); worker.terminate(); };
-  worker.onmessage = ({ data }) => { if (job === current) finish(data); };
+  worker.onmessage = ({ data }) => {
+    if (job !== current) return;
+    if (data.type === 'progress') {
+      updateProgressRing(data.phase, data.progress);
+      return;
+    }
+    hideProgressRing();
+    finish(data);
+  };
   worker.onerror = () => { if (job === current) finish({ error: 'Processing failed. Try a smaller file.' }); };
   worker.postMessage(data);
 }
@@ -1200,6 +1309,55 @@ $('install-dialog').addEventListener('close', () => {
   target.focus();
 });
 bindInstall($('install'), $('install-dialog'));
+
+// Keyboard shortcuts modal
+const shortcutsContainer = $('shortcuts-dialog-container');
+const shortcutsApi = mountKeyboardShortcuts(shortcutsContainer, () => shortcutsOpen, () => { shortcutsOpen = false; shortcutsApi.render(); });
+let shortcutsOpen = false;
+
+function openShortcuts() {
+  if (job || document.querySelector('dialog[open]') || shortcutsOpen) return;
+  shortcutsOpen = true;
+  shortcutsApi.render();
+}
+
+function closeShortcuts() {
+  shortcutsOpen = false;
+  shortcutsApi.render();
+}
+
+// ⌘/ to open shortcuts
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || event.key !== '/'
+    || !(event.metaKey || event.ctrlKey) || job || document.querySelector('dialog[open]') || shortcutsOpen) return;
+  event.preventDefault();
+  openShortcuts();
+});
+
+// Close shortcuts on Escape (handled by component) or click outside
+
+// Onboarding tour
+const tourContainer = $('onboarding-tour-container');
+const hasSeenTour = localStorage.getItem('docspace-tour-seen');
+const tourApi = mountOnboardingTour(tourContainer, () => tourOpen, () => { tourOpen = false; tourApi.render(); }, () => { localStorage.setItem('docspace-tour-seen', 'true'); });
+let tourOpen = false;
+
+if (!hasSeenTour && !hasAccount) {
+  setTimeout(() => {
+    tourOpen = true;
+    tourApi.render();
+  }, 800);
+}
+
+// Confetti
+const confettiContainer = $('confetti-container');
+const confettiApi = mountConfetti(confettiContainer, () => confettiActive, () => { confettiActive = false; confettiApi.render(); });
+let confettiActive = false;
+
+function triggerConfetti() {
+  confettiActive = true;
+  confettiApi.render();
+}
 
 if (hasAccount) initAccount().catch(() => {
   $('account').disabled = true;

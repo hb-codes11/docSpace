@@ -57,6 +57,49 @@ function offlineApp() {
   };
 }
 
+function sriPlugin() {
+  let integrityMap = {};
+
+  return {
+    name: 'docspace-sri',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const [fileName, asset] of Object.entries(bundle)) {
+        if (asset.type === 'asset' || asset.type === 'chunk') {
+          const source = asset.type === 'chunk' ? asset.code : asset.source;
+          const hash = createHash('sha384').update(source).digest('base64');
+          integrityMap[fileName] = `sha384-${hash}`;
+        }
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'integrity.json',
+        source: JSON.stringify(integrityMap, null, 2),
+      });
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        return html
+          .replace(/<script type="module" ([^>]*?)src="\/assets\/([^"]+)"([^>]*?)>/g, (match, beforeSrc, fileName, afterSrc) => {
+            const integrity = integrityMap['assets/' + fileName];
+            if (!integrity) return match;
+            const cleanBefore = beforeSrc.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
+            const cleanAfter = afterSrc.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
+            return `<script type="module" ${cleanBefore}src="/assets/${fileName}"${cleanAfter} integrity="${integrity}" crossorigin="anonymous">`;
+          })
+          .replace(/<link rel="stylesheet" ([^>]*?)href="\/assets\/([^"]+)"([^>]*?)>/g, (match, beforeHref, fileName, afterHref) => {
+            const integrity = integrityMap['assets/' + fileName];
+            if (!integrity) return match;
+            const cleanBefore = beforeHref.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
+            const cleanAfter = afterHref.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
+            return `<link rel="stylesheet" ${cleanBefore}href="/assets/${fileName}"${cleanAfter} integrity="${integrity}" crossorigin="anonymous">`;
+          });
+      },
+    },
+  };
+}
+
 function browserPolicy(mode) {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -95,6 +138,8 @@ function browserPolicy(mode) {
               "base-uri 'none'",
               "form-action 'none'",
               "object-src 'none'",
+              "cross-origin-opener-policy: same-origin",
+              "cross-origin-embedder-policy: require-corp",
             ].join('; '),
           },
           injectTo: 'head-prepend',
@@ -105,7 +150,7 @@ function browserPolicy(mode) {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: command === 'build' ? [browserPolicy(mode), offlineApp()] : [previewAssetPolicy()],
+  plugins: command === 'build' ? [browserPolicy(mode), offlineApp(), sriPlugin()] : [previewAssetPolicy()],
   worker: { format: 'es' },
   build: {
     target: 'es2022',

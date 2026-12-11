@@ -1,0 +1,136 @@
+/* ProgressRing Component Styles */
+.progress-ring {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: var(--pr-size, 120px);
+}
+
+.progress-ring svg {
+  display: block;
+}
+
+.progress-ring__track {
+  transition: stroke 200ms;
+}
+
+.progress-ring__progress {
+  filter: drop-shadow(0 2px 4px currentColor);
+}
+
+.progress-ring__phase-dot {
+  transform-origin: center;
+}
+
+.progress-ring__center {
+  display: flex;
+  place-items: center;
+}
+
+.progress-ring__icon {
+  display: block;
+  transform-origin: center;
+}
+
+.progress-ring__percentage {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: calc(var(--pr-size, 120px) * 0.28);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.progress-ring__phases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 200px;
+  margin-top: 8px;
+}
+
+.progress-ring__phase {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  transition: background 200ms, color 200ms;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.progress-ring__phase.complete {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.progress-ring__phase.current {
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.progress-ring__phase.pending {
+  opacity: 0.5;
+}
+
+.progress-ring__phase-dot {
+  display: inline-flex;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--phase-color);
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.progress-ring__phase.complete .progress-ring__phase-dot::before {
+  content: '✓';
+}
+
+.progress-ring__phase.current .progress-ring__phase-dot {
+  animation: pulse-ring 1.5s ease-in-out infinite;
+}
+
+.progress-ring__phase.pending .progress-ring__phase-dot {
+  background: var(--line);
+  color: transparent;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 currentColor; }
+  50% { transform: scale(1.1); box-shadow: 0 0 0 6px transparent; }
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .progress-ring__phases {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: none;
+  }
+
+  .progress-ring__phase {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .progress-ring__phase-label {
+    display: none;
+  }
+
+  .progress-ring__phase-dot {
+    width: 16px;
+    height: 16px;
+    font-size: 8px;
+  }
+}
