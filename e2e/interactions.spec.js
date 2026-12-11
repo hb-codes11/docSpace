@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+test('shows the primary file actions within the starting viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Choose PDFs', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/#/scan-document');
+  await expect(page.getByRole('button', { name: 'Open camera', exact: true })).toBeInViewport({ ratio: 1 });
+});
+
 test('the opt-in tour, keyboard guide and upload area work on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 670 });
   await page.goto('/');

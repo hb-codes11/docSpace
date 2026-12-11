@@ -109,6 +109,7 @@ for (const behavior of ['unsupported', 'throws']) {
     await page.setViewportSize({ width: 320, height: 812 });
     await page.goto('/#/split-pdf');
     await page.locator('#picker').setInputFiles(await source());
+    await expect(page.locator('#page-grid img[src]')).toBeVisible();
     await page.getByLabel('Save each selected page separately in a ZIP').check();
     await page.locator('#process').click();
     await page.getByLabel('Save as').fill('Shared pages.zip');

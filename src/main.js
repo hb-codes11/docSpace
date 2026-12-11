@@ -88,12 +88,8 @@ app.innerHTML = `
   </div>
   <div class="hero-intro">
     <p>Merge, scan, sign, and convert.<br> Your everyday paperwork, handled here.</p>
-    <span class="privacy-note">${iconMarkup(shieldIcon)} Files stay on your device</span>
-    <div class="hero-stats">
-      <div class="hero-stat">
-        <span class="hero-stat-value">${Object.keys(tools).length}</span>
-        <span class="hero-stat-label">Tools</span>
-      </div>
+    <div class="hero-actions">
+      <span class="privacy-note">${iconMarkup(shieldIcon)} Files stay on your device</span>
       <button class="outline" id="open-tour" type="button" aria-haspopup="dialog">Quick tour</button>
     </div>
   </div>
