@@ -58,6 +58,13 @@ function offlineApp() {
 }
 
 function sriPlugin() {
+  // Only run on Netlify (NETLIFY=true is set in Netlify build environment)
+  const isNetlify = process.env.NETLIFY === 'true';
+
+  if (!isNetlify) {
+    return { name: 'docspace-sri-noop', apply: 'build', generateBundle() {} };
+  }
+
   let integrityMap = {};
 
   return {
@@ -115,14 +122,14 @@ function browserPolicy(mode) {
     accountOrigin = ' ' + url.origin;
   }
 
-  // CSP without COOP/COEP (those are HTTP headers in _headers)
-  const connectSrc = accountOrigin 
+  // CSP - allow inline event handlers via unsafe-hashes
+  const connectSrc = accountOrigin
     ? "connect-src 'self'" + accountOrigin
     : "connect-src 'self' https:";
 
   const csp = [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' 'unsafe-hashes'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' blob: data:",
