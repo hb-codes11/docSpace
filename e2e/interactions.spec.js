@@ -1,5 +1,27 @@
 import { test, expect } from '@playwright/test';
 
+test('the opt-in tour, keyboard guide and upload area work on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await page.goto('/');
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByText('or click to browse', { exact: true }).click(),
+  ]);
+  expect(await picker.element().getAttribute('id')).toBe('picker');
+  await page.getByRole('button', { name: 'Quick tour' }).click();
+  const tour = page.getByRole('dialog', { name: 'Quick tour' });
+  await expect(tour.getByRole('heading', { name: 'Find a tool' })).toBeVisible();
+  await tour.getByRole('button', { name: 'Next' }).click();
+  await expect(tour.getByRole('heading', { name: 'Add your files' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tour).toBeHidden();
+  await page.keyboard.press('Control+/');
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(shortcuts).toBeVisible();
+  await shortcuts.getByRole('button', { name: 'Done' }).click();
+  await expect(shortcuts).toBeHidden();
+});
+
 test('finds and opens tools with the keyboard on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 670 });
   await page.goto('/');

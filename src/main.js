@@ -1,7 +1,7 @@
 import './style.css';
 import { createPagePicker } from './page-picker.js';
 import { MAX_BYTES } from './limits.js';
-import { tools } from './tools-data.js';
+import { defaultToolId, tools } from './tools-data.js';
 import { renderToolLanding } from './components/landing.js';
 import { privacyPolicyContent, termsOfServiceContent, aboutContent } from './components/legal.js';
 import { getInitialRoute, syncUrlAndMetadata } from './router.js';
@@ -13,10 +13,11 @@ import { icons, iconMarkup } from './icons.js';
 import { mountInteractions } from './components/interactions.jsx';
 import { checkClientRateLimit } from './rate-limiter.js';
 import { renderPrivacyAudit, mountPrivacyAudit } from './components/privacy-audit.js';
+import { renderHelp, bindHelp } from './components/help.js';
 import { mountProgressRing, updateProgressRing, hideProgressRing } from './components/react-bits/ProgressRingWrapper.jsx';
-import { mountKeyboardShortcuts } from './components/react-bits/KeyboardShortcuts.jsx';
-import { mountOnboardingTour } from './components/react-bits/OnboardingTour.jsx';
-import { mountConfetti } from './components/react-bits/Confetti.jsx';
+import { celebrate } from './components/confetti.js';
+import processorUrl from './processor.js?worker&url';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 import mergeIcon from 'lucide-static/icons/layers-2.svg?raw';
 import uploadIcon from 'lucide-static/icons/upload-cloud.svg?raw';
@@ -28,8 +29,10 @@ const env = import.meta.env;
 const hasAccount = Boolean(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY);
 
 
-const initialTool = getInitialRoute();
-let mode = initialTool;
+const initialRoute = getInitialRoute();
+let mode = initialRoute === 'privacy-audit' ? defaultToolId : initialRoute;
+let auditOpen = false;
+let auditCheck;
 let files = [];
 let job;
 let timer;
@@ -60,8 +63,8 @@ app.innerHTML = `
       <span class="brand-name">docSpace</span>
     </a>
     <nav class="top-nav" aria-label="Main Navigation">
-      <a class="nav-link" href="#tools-section">Tools</a>
-      <a href="#privacy-audit" class="nav-link" id="nav-privacy-audit">Privacy Audit</a>
+      <a class="nav-link" href="#tools-section" id="nav-tools">Tools</a>
+      <a href="/#/privacy-audit" class="nav-link" id="nav-privacy-audit">Privacy Audit</a>
       <a href="#privacy" class="nav-link" id="nav-privacy">Privacy</a>
       <a href="#about" class="nav-link" id="nav-about">About</a>
     </nav>
@@ -88,22 +91,15 @@ app.innerHTML = `
     <span class="privacy-note">${iconMarkup(shieldIcon)} Files stay on your device</span>
     <div class="hero-stats">
       <div class="hero-stat">
-        <span class="hero-stat-value">14</span>
+        <span class="hero-stat-value">${Object.keys(tools).length}</span>
         <span class="hero-stat-label">Tools</span>
       </div>
-      <div class="hero-stat">
-        <span class="hero-stat-value">100%</span>
-        <span class="hero-stat-label">Local</span>
-      </div>
-      <div class="hero-stat">
-        <span class="hero-stat-value">0</span>
-        <span class="hero-stat-label">Tracking</span>
-      </div>
+      <button class="outline" id="open-tour" type="button" aria-haspopup="dialog">Quick tour</button>
     </div>
   </div>
 </section>
 
-<main class="shell studio">
+<main class="shell studio" id="workspace">
   <aside class="rail">
     <div class="rail-heading">
       <button class="outline" id="find-tool" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
@@ -252,6 +248,10 @@ app.innerHTML = `
   ${renderToolLanding(tools[mode])}
 </div>
 
+<main class="shell privacy-audit" id="audit-view" aria-labelledby="privacy-audit-title" hidden>
+  ${renderPrivacyAudit()}
+</main>
+
 <footer class="footer">
   <div class="shell">
     <div class="footer-grid">
@@ -287,6 +287,8 @@ app.innerHTML = `
       <div class="footer-col">
         <h4>Company & Legal</h4>
         <ul class="footer-links">
+          <li><a href="/#/privacy-audit" class="footer-link" id="link-privacy-audit">Privacy Audit</a></li>
+          <li><button class="footer-link footer-button" type="button" aria-haspopup="dialog" id="open-shortcuts">Keyboard shortcuts</button></li>
           <li><a href="#privacy" class="footer-link" id="link-privacy">Privacy Policy</a></li>
           <li><a href="#terms" class="footer-link" id="link-terms">Terms of Service</a></li>
           <li><a href="#about" class="footer-link" id="link-about">About</a></li>
@@ -444,11 +446,7 @@ app.innerHTML = `
   </div>
 </dialog>
 
-<div id="shortcuts-dialog-container"></div>
-
-<div id="onboarding-tour-container"></div>
-
-<div id="confetti-container"></div>
+${renderHelp()}
 `;
 
 const $ = id => document.getElementById(id);
@@ -471,22 +469,6 @@ const delivery = bindDelivery({
 const progressRingContainer = $('progress-ring-container');
 mountProgressRing(progressRingContainer);
 
-// Cleanup on page unload - revoke object URLs and clear workspace
-window.addEventListener('beforeunload', () => {
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  for (const url of scanPreviews.values()) URL.revokeObjectURL(url);
-  scanPreviews.clear();
-  scanEdits.clear();
-  // Clear any IndexedDB caches if used in future
-  if (window.indexedDB?.databases) {
-    indexedDB.databases().then(dbs => {
-      for (const db of dbs) {
-        if (db.name?.startsWith('docspace-')) indexedDB.deleteDatabase(db.name);
-      }
-    }).catch(() => {});
-  }
-});
-
 const pagePicker = createPagePicker({
   grid: $('page-grid'),
   toolbar: $('page-tools'),
@@ -505,7 +487,6 @@ function openLegalModal(content) {
 
 $('close-legal').onclick = () => legalDialog.close();
 $('nav-privacy')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(privacyPolicyContent); });
-$('nav-privacy-audit')?.addEventListener('click', e => { e.preventDefault(); chooseTool('privacy-audit'); });
 $('nav-about')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(aboutContent); });
 $('link-privacy')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(privacyPolicyContent); });
 $('link-terms')?.addEventListener('click', e => { e.preventDefault(); openLegalModal(termsOfServiceContent); });
@@ -541,14 +522,16 @@ function report(message, error = false) {
 }
 
 function chooseTool(value, navigate = true) {
-  if (!Object.hasOwn(tools, value) && value !== 'privacy-audit' || value === mode || job) return;
+  if (!Object.hasOwn(tools, value) || job) return;
+  if (auditOpen) setAuditView(false, navigate && value === mode);
+  if (value === mode) return;
   if ($('scan-camera').open) $('scan-camera').close();
   resetDocumentOptions();
-  if (tools[mode]?.kind !== tools[value]?.kind) files = [];
+  if (tools[mode].kind !== tools[value].kind) files = [];
   clearSnapshot = undefined;
   clearEpoch++;
   mode = value;
-  if (!tools[mode]?.multiple) files = files.slice(0, 1);
+  if (!tools[mode].multiple) files = files.slice(0, 1);
   $('pages').value = '';
   $('separate').checked = false;
   resetPagePicker();
@@ -583,62 +566,55 @@ document.querySelectorAll('.footer [data-switch-tool]').forEach(btn => {
   };
 });
 
-// Handle browser popstate navigation
-window.addEventListener('popstate', () => {
-  const nextMode = getInitialRoute();
-  if (nextMode && nextMode !== mode && !job) {
-    chooseTool(nextMode, false);
+function setAuditView(open, navigate = false) {
+  if (job || auditOpen === open) return;
+  auditOpen = open;
+  $('tools-section').hidden = $('workspace').hidden = $('landing-content').hidden = open;
+  $('audit-view').hidden = !open;
+  if (open) $('nav-privacy-audit').setAttribute('aria-current', 'page');
+  else $('nav-privacy-audit').removeAttribute('aria-current');
+  syncUrlAndMetadata(open ? 'privacy-audit' : mode, navigate);
+  if (open) {
+    auditCheck = new AbortController();
+    mountPrivacyAudit($('audit-view'), [processorUrl, pdfWorkerUrl], env.VITE_SUPABASE_URL, hasAccount, auditCheck.signal);
+  } else {
+    auditCheck?.abort();
   }
-});
-
-function renderPrivacyAuditMode() {
-  // Hide tool-specific UI
-  $('drop').hidden = true;
-  $('queue-toolbar').hidden = true;
-  $('queue').hidden = true;
-  $('page-tools').hidden = true;
-  $('page-grid').hidden = true;
-  $('split-options').hidden = true;
-  $('image-options').hidden = true;
-  $('stamp-options').hidden = true;
-  $('sign-options').hidden = true;
-  $('scan-options').hidden = true;
-  $('process').hidden = true;
-  $('cancel').hidden = true;
-  $('save-options').hidden = true;
-  $('continue-options').hidden = true;
-  $('reload-tool').hidden = true;
-  $('take-photo').hidden = true;
-  $('browse').hidden = true;
-  $('find-tool').disabled = true;
-  $('workbench-icon').hidden = true;
-  $('tool-title').textContent = 'Privacy Audit';
-  $('tool-hint').textContent = 'Real-time verification of docSpace privacy architecture';
-
-  // Update nav buttons
-  for (const button of document.querySelectorAll('[data-mode]')) {
-    button.setAttribute('aria-pressed', 'false');
-    button.disabled = false;
-  }
-
-  // Render privacy audit content in landing area
-  const container = $('landing-content');
-  if (container) {
-    container.innerHTML = renderPrivacyAudit();
-    // Mount the interactive checks
-    setTimeout(() => mountPrivacyAudit(), 0);
-  }
-
-  interactions?.update({ busy: false, canClear: false, resetKey: clearEpoch });
 }
 
-function render(focusIndex, action) {
-  // Handle privacy-audit mode specially
-  if (mode === 'privacy-audit') {
-    renderPrivacyAuditMode();
-    return;
-  }
+for (const id of ['nav-privacy-audit', 'link-privacy-audit']) {
+  $(id).onclick = event => {
+    event.preventDefault();
+    setAuditView(true, true);
+    if (auditOpen) $('privacy-audit-title').focus();
+  };
+}
 
+function returnToWorkspace(event) {
+  event.preventDefault();
+  setAuditView(false, true);
+  $('tool-title').focus();
+}
+
+$('audit-back').onclick = returnToWorkspace;
+$('nav-tools').onclick = event => {
+  if (auditOpen) returnToWorkspace(event);
+  else {
+    event.preventDefault();
+    $('tools-section').scrollIntoView();
+  }
+};
+
+function followRoute() {
+  const target = getInitialRoute();
+  if (target === 'privacy-audit') setAuditView(true);
+  else chooseTool(target, false);
+}
+
+window.addEventListener('popstate', followRoute);
+window.addEventListener('hashchange', followRoute);
+
+function render(focusIndex, action) {
   const tool = tools[mode];
   if ($('workbench-icon').dataset.tool !== mode) {
     $('workbench-icon').innerHTML = iconMarkup(tool.icon);
@@ -651,7 +627,7 @@ function render(focusIndex, action) {
   const kind = tool.kind ?? (tool.multiple ? 'PDFs' : 'PDF');
   $('browse').innerHTML = iconMarkup(icons.plus) + '<span>Choose ' + kind + '</span>';
   $('drop-title').textContent = mode === 'scan' ? 'Add a photo for each page' : 'Drop ' + kind + ' here';
-  $('drop-subtitle').textContent = mode === 'scan' ? 'Tap to open camera or choose photos' : 'or click to browse';
+  $('drop-subtitle').textContent = mode === 'scan' ? 'Use your camera or choose existing photos' : 'or click to browse';
   $('browse').disabled = Boolean(job);
   $('browse').className = mode === 'scan' ? 'outline' : 'primary';
   $('take-photo').hidden = mode !== 'scan';
@@ -911,7 +887,7 @@ function finish(data) {
   outputName.select();
 
   // Trigger confetti celebration
-  triggerConfetti();
+  celebrate($('delivery-title'));
 
   // If user is logged in, asynchronously record tool usage in Supabase with RLS
   if (session && account) {
@@ -1038,6 +1014,9 @@ picker.onchange = () => {
 };
 
 const drop = $('drop');
+drop.onclick = event => {
+  if (!job && !event.target.closest('button, input')) picker.click();
+};
 drop.ondragover = event => { event.preventDefault(); drop.classList.add('dragging'); };
 drop.ondragleave = () => drop.classList.remove('dragging');
 drop.ondrop = event => {
@@ -1059,7 +1038,7 @@ $('image-format').onchange = clearResult;
 $('separate').onchange = clearResult;
 
 function startWorker(data) {
-  const worker = new Worker(new URL('./processor.js', import.meta.url), { type: 'module' });
+  const worker = new Worker(processorUrl, { type: 'module' });
   const current = job;
   const cancel = current.cancel;
   current.cancel = () => { cancel(); worker.terminate(); };
@@ -1204,7 +1183,7 @@ function filterTools() {
 }
 
 function openToolFinder() {
-  if (job || document.querySelector('dialog[open]')) return;
+  if (job || auditOpen || document.querySelector('dialog[open]')) return;
   finderSearch.value = '';
   filterTools();
   finder.showModal();
@@ -1230,7 +1209,7 @@ finder.onclick = event => {
 };
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k'
-    || !(event.metaKey || event.ctrlKey) || job || document.querySelector('dialog[open]')) return;
+    || !(event.metaKey || event.ctrlKey) || job || auditOpen || document.querySelector('dialog[open]')) return;
   event.preventDefault();
   openToolFinder();
 });
@@ -1285,7 +1264,7 @@ async function initAccount() {
     const userId = next.user.id;
     setTimeout(async () => {
       const { data } = await account.from('tool_preferences').select('last_tool').eq('user_id', userId).maybeSingle();
-      if (session?.user.id === userId && !userSelectedTool && !files.length && data) chooseTool(data.last_tool, false);
+      if (session?.user.id === userId && !auditOpen && !userSelectedTool && !files.length && data) chooseTool(data.last_tool, false);
     });
   });
 }
@@ -1294,6 +1273,7 @@ async function initAccount() {
 render();
 updateLandingContent();
 syncUrlAndMetadata(mode);
+if (initialRoute === 'privacy-audit') setAuditView(true);
 
 bindTheme($('theme'), () => {});
 interactions = mountInteractions({
@@ -1310,54 +1290,7 @@ $('install-dialog').addEventListener('close', () => {
 });
 bindInstall($('install'), $('install-dialog'));
 
-// Keyboard shortcuts modal
-const shortcutsContainer = $('shortcuts-dialog-container');
-const shortcutsApi = mountKeyboardShortcuts(shortcutsContainer, () => shortcutsOpen, () => { shortcutsOpen = false; shortcutsApi.render(); });
-let shortcutsOpen = false;
-
-function openShortcuts() {
-  if (job || document.querySelector('dialog[open]') || shortcutsOpen) return;
-  shortcutsOpen = true;
-  shortcutsApi.render();
-}
-
-function closeShortcuts() {
-  shortcutsOpen = false;
-  shortcutsApi.render();
-}
-
-// ⌘/ to open shortcuts
-document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || event.key !== '/'
-    || !(event.metaKey || event.ctrlKey) || job || document.querySelector('dialog[open]') || shortcutsOpen) return;
-  event.preventDefault();
-  openShortcuts();
-});
-
-// Close shortcuts on Escape (handled by component) or click outside
-
-// Onboarding tour
-const tourContainer = $('onboarding-tour-container');
-const hasSeenTour = localStorage.getItem('docspace-tour-seen');
-const tourApi = mountOnboardingTour(tourContainer, () => tourOpen, () => { tourOpen = false; tourApi.render(); }, () => { localStorage.setItem('docspace-tour-seen', 'true'); });
-let tourOpen = false;
-
-if (!hasSeenTour && !hasAccount) {
-  setTimeout(() => {
-    tourOpen = true;
-    tourApi.render();
-  }, 800);
-}
-
-// Confetti
-const confettiContainer = $('confetti-container');
-const confettiApi = mountConfetti(confettiContainer, () => confettiActive, () => { confettiActive = false; confettiApi.render(); });
-let confettiActive = false;
-
-function triggerConfetti() {
-  confettiActive = true;
-  confettiApi.render();
-}
+bindHelp($);
 
 if (hasAccount) initAccount().catch(() => {
   $('account').disabled = true;

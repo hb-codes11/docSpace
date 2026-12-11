@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, animate } from 'framer-motion';
+import { motion, animate, useReducedMotion } from 'motion/react';
 
 import './ProgressRing.css';
 
@@ -30,17 +30,23 @@ export function ProgressRing({
 }) {
   const svgRef = useRef(null);
   const [displayProgress, setDisplayProgress] = useState(0);
+  const reducedMotion = useReducedMotion();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
   // Animate progress
   useEffect(() => {
-    animate(displayProgress, progress, {
+    if (reducedMotion) {
+      setDisplayProgress(progress);
+      return;
+    }
+    const animation = animate(displayProgress, progress, {
       duration: 0.5,
-      easing: 'ease-out',
+      ease: 'easeOut',
       onUpdate: setDisplayProgress,
     });
-  }, [progress]);
+    return () => animation.stop();
+  }, [progress, reducedMotion]);
 
   // Phase colors
   const phaseColors = {
