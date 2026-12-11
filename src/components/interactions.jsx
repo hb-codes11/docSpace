@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { MotionConfig } from 'motion/react';
+import { MotionConfig } from 'framer-motion';
 import TechText from './react-bits/TechText.jsx';
 import FuseButton from './react-bits/FuseButton.jsx';
 import JellyRadio from './react-bits/JellyRadio.jsx';
