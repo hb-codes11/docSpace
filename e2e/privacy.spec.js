@@ -18,3 +18,22 @@ test('the production browser policy blocks requests to unlisted origins', async 
   expect(blocked).toMatch(/^https:\/\/example\.invalid/);
   expect(outgoing).toEqual([]);
 });
+
+test('the privacy audit checks both worker assets and returns to the same workspace', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
+  await page.getByRole('link', { name: 'Privacy Audit', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Privacy Audit' })).toBeVisible();
+  await expect(page.locator('#audit-editing')).toHaveText('Verified');
+  await expect(page.locator('#audit-rendering')).toHaveText('Verified');
+  await expect(page.locator('#audit-connections')).toHaveAttribute('data-state', 'pass');
+  await expect(page.locator('#workspace')).toBeHidden();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Split PDF', exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Privacy Audit' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Privacy Audit' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to tools' }).click();
+  await expect(page.getByRole('button', { name: 'Choose PDFs' })).toBeVisible();
+});

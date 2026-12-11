@@ -111,41 +111,41 @@
              WORKER POOL - ISOLATED PROCESSING
              ================================================================= -->
         <rect x="280" y="350" width="520" height="350" rx="8" fill="rgba(6, 78, 59, 0.25)" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4,4"/>
-        <text x="300" y="372" fill="#34d399" font-size="10" font-weight="600">🔒 ISOLATED WORKER POOL (connect-src 'none')</text>
+        <text x="300" y="372" fill="#34d399" font-size="10" font-weight="600">PDF PROCESSING (worker policy: connect-src 'none')</text>
 
         <!-- Individual Workers -->
         <rect x="300" y="390" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="375" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">merge.worker</text>
+        <text x="375" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">Merge PDFs</text>
         <text x="375" y="425" fill="#94a3b8" font-size="8" text-anchor="middle">pdf-lib combine</text>
         <text x="375" y="438" fill="#94a3b8" font-size="8" text-anchor="middle">~180ms/10p</text>
 
         <rect x="470" y="390" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="545" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">split.worker</text>
+        <text x="545" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">Split PDF</text>
         <text x="545" y="425" fill="#94a3b8" font-size="8" text-anchor="middle">pdf-lib extract</text>
         <text x="545" y="438" fill="#94a3b8" font-size="8" text-anchor="middle">ZIP pages</text>
 
         <rect x="640" y="390" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="715" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">organize.worker</text>
+        <text x="715" y="410" fill="white" font-size="10" font-weight="600" text-anchor="middle">Organize PDF</text>
         <text x="715" y="425" fill="#94a3b8" font-size="8" text-anchor="middle">reorder/rotate</text>
         <text x="715" y="438" fill="#94a3b8" font-size="8" text-anchor="middle">per-page ops</text>
 
         <rect x="300" y="490" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="375" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">scan.worker</text>
+        <text x="375" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">Document scanner</text>
         <text x="375" y="525" fill="#94a3b8" font-size="8" text-anchor="middle">perspective corr.</text>
         <text x="375" y="538" fill="#94a3b8" font-size="8" text-anchor="middle">A4 fit · grayscale</text>
 
         <rect x="470" y="490" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="545" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">redact.worker</text>
+        <text x="545" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">Redact PDF</text>
         <text x="545" y="525" fill="#94a3b8" font-size="8" text-anchor="middle">canvas burn-in</text>
         <text x="545" y="538" fill="#94a3b8" font-size="8" text-anchor="middle">sanitize output</text>
 
         <rect x="640" y="490" width="150" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-        <text x="715" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">convert.worker</text>
+        <text x="715" y="510" fill="white" font-size="10" font-weight="600" text-anchor="middle">Convert documents</text>
         <text x="715" y="525" fill="#94a3b8" font-size="8" text-anchor="middle">images↔PDF</text>
         <text x="715" y="538" fill="#94a3b8" font-size="8" text-anchor="middle">docx↔text</text>
 
         <rect x="300" y="590" width="490" height="80" rx="6" fill="rgba(136, 19, 55, 0.3)" stroke="#fb7185" stroke-width="1.5"/>
-        <text x="545" y="610" fill="white" font-size="10" font-weight="600" text-anchor="middle">protect.worker (sign/sanitize/redact/stamp)</text>
+        <text x="545" y="610" fill="white" font-size="10" font-weight="600" text-anchor="middle">Sign, sanitize, and stamp PDFs</text>
         <text x="545" y="625" fill="#94a3b8" font-size="8" text-anchor="middle">pdf-lib embed PNG · stamp watermark · page numbers · sanitize metadata · blackout band</text>
         <text x="545" y="638" fill="#fb7185" font-size="7" text-anchor="middle">⚠️ Output is image-based (lossy for redact/sign)</text>
 
@@ -201,14 +201,11 @@
         <text x="1120" y="438" fill="#94a3b8" font-size="7">  connect-src 'self' + supabase</text>
         <text x="1120" y="448" fill="#94a3b8" font-size="7">  worker-src 'self' blob:</text>
         <text x="1120" y="458" fill="#94a3b8" font-size="7">  base-uri 'none'; form-action 'none'</text>
-        <text x="1120" y="475" fill="#94a3b8" font-size="8">Cross-Origin-Opener-Policy: same-origin</text>
-        <text x="1120" y="488" fill="#94a3b8" font-size="8">Cross-Origin-Embedder-Policy: require-corp</text>
         <text x="1120" y="501" fill="#94a3b8" font-size="8">X-Content-Type-Options: nosniff</text>
         <text x="1120" y="514" fill="#94a3b8" font-size="8">X-Frame-Options: DENY</text>
         <text x="1120" y="527" fill="#94a3b8" font-size="8">Referrer-Policy: no-referrer</text>
         <text x="1120" y="540" fill="#94a3b8" font-size="8">Permissions-Policy: camera=self</text>
         <text x="1120" y="553" fill="#94a3b8" font-size="8">/assets/*: CSP connect-src 'none'</text>
-        <text x="1120" y="570" fill="#94a3b8" font-size="8">SRI: sha384 on all assets</text>
         <text x="1120" y="583" fill="#94a3b8" font-size="8">sw.js: no-cache, build hash</text>
 
         <!-- ================================================================
@@ -279,16 +276,14 @@
       <div class="card">
         <div class="card-header">
           <div class="card-dot rose"></div>
-          <h3>Privacy Guarantees</h3>
+          <h3>Privacy Controls</h3>
         </div>
         <ul>
-          <li>• Zero document bytes leave the browser</li>
+          <li>• Document processing runs on the device</li>
           <li>• Workers: connect-src 'none' enforced</li>
-          <li>• COOP/COEP enable SharedArrayBuffer</li>
-          <li>• CSP blocks all external connections</li>
-          <li>• SRI on every script/style asset</li>
-          <li>• Auto-cleanup on unload (ObjectURLs, Blobs)</li>
-          <li>• Privacy Audit page verifies live</li>
+          <li>• The page allows only its own origin and configured Supabase origin</li>
+          <li>• Workspace files and results stay in browser memory</li>
+          <li>• Privacy Audit checks the active page policy and HTTP headers</li>
         </ul>
       </div>
 
@@ -298,7 +293,7 @@
           <h3>Processing Architecture</h3>
         </div>
         <ul>
-          <li>• 7 code-split workers (~15-25 KB each)</li>
+          <li>• PDF editing and rendering workers</li>
           <li>• pdf-lib for PDF structure ops</li>
           <li>• PDF.js for render/text extraction</li>
           <li>• Progress streaming via postMessage</li>
@@ -315,7 +310,7 @@
         </div>
         <ul>
           <li>• ProgressRing with 5 phases + percentage</li>
-          <li>• Onboarding Tour (9-step spotlight)</li>
+          <li>• Optional four-step quick tour</li>
           <li>• Keyboard Shortcuts modal (⌘/)</li>
           <li>• Tool Finder (⌘K) with fuzzy search</li>
           <li>• FuseButton for destructive actions</li>

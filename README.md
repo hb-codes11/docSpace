@@ -13,6 +13,7 @@
 - **Save and share your result.** Enter a filename in **Save as**, then download it, choose a save location where supported, or send the generated file through your device’s share sheet. PDF, DOCX, and ZIP extensions stay correct.
 - **Work with pages visually.** Select thumbnails, drag pages into order, or enter a range like `1-3, 7`.
 - **Find the right tool quickly.** Open **Find a tool** or press **Ctrl+K** (**⌘K** on Mac), then search by action or file type.
+- **See the active privacy controls.** Open **Privacy Audit** to inspect the allowed account connection, the policy on both processing workers, and the hosting headers. Find a **Quick tour** above the workspace and **Keyboard shortcuts** in the footer.
 - **Pick up where the last tool finished.** **Continue with this PDF** carries the output into another tool. The workspace adapts to desktop and mobile.
 
 > **Try a report workflow.** Merge your report and appendices, number the combined pages, then add a draft watermark. Download the finished PDF when you’re ready.

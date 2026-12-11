@@ -57,56 +57,6 @@ function offlineApp() {
   };
 }
 
-function sriPlugin() {
-  // Only run on Netlify (NETLIFY=true is set in Netlify build environment)
-  const isNetlify = process.env.NETLIFY === 'true';
-
-  if (!isNetlify) {
-    return { name: 'docspace-sri-noop', apply: 'build', generateBundle() {} };
-  }
-
-  let integrityMap = {};
-
-  return {
-    name: 'docspace-sri',
-    apply: 'build',
-    generateBundle(_, bundle) {
-      for (const [fileName, asset] of Object.entries(bundle)) {
-        if (asset.type === 'asset' || asset.type === 'chunk') {
-          const source = asset.type === 'chunk' ? asset.code : asset.source;
-          const hash = createHash('sha384').update(source).digest('base64');
-          integrityMap[fileName] = `sha384-${hash}`;
-        }
-      }
-      this.emitFile({
-        type: 'asset',
-        fileName: 'integrity.json',
-        source: JSON.stringify(integrityMap, null, 2),
-      });
-    },
-    transformIndexHtml: {
-      order: 'post',
-      handler(html) {
-        return html
-          .replace(/<script type="module" ([^>]*?)src="\/assets\/([^"]+)"([^>]*?)>/g, (match, beforeSrc, fileName, afterSrc) => {
-            const integrity = integrityMap['assets/' + fileName];
-            if (!integrity) return match;
-            const cleanBefore = beforeSrc.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
-            const cleanAfter = afterSrc.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
-            return `<script type="module" ${cleanBefore}src="/assets/${fileName}"${cleanAfter} integrity="${integrity}" crossorigin="anonymous">`;
-          })
-          .replace(/<link rel="stylesheet" ([^>]*?)href="\/assets\/([^"]+)"([^>]*?)>/g, (match, beforeHref, fileName, afterHref) => {
-            const integrity = integrityMap['assets/' + fileName];
-            if (!integrity) return match;
-            const cleanBefore = beforeHref.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
-            const cleanAfter = afterHref.replace(/\s+(integrity|crossorigin)="[^"]*"/g, '');
-            return `<link rel="stylesheet" ${cleanBefore}href="/assets/${fileName}"${cleanAfter} integrity="${integrity}" crossorigin="anonymous">`;
-          });
-      },
-    },
-  };
-}
-
 function browserPolicy(mode) {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -122,26 +72,6 @@ function browserPolicy(mode) {
     accountOrigin = ' ' + url.origin;
   }
 
-  // CSP - allow inline event handlers via unsafe-hashes
-  const connectSrc = accountOrigin
-    ? "connect-src 'self'" + accountOrigin
-    : "connect-src 'self' https:";
-
-  const csp = [
-    "default-src 'none'",
-    "script-src 'self' 'unsafe-hashes'",
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
-    "img-src 'self' blob: data:",
-    "media-src 'self' blob:",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    connectSrc,
-    "base-uri 'none'",
-    "form-action 'none'",
-    "object-src 'none'",
-  ].join('; ');
-
   return {
     name: 'docspace-browser-policy',
     apply: 'build',
@@ -152,7 +82,20 @@ function browserPolicy(mode) {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: csp,
+            content: [
+              "default-src 'none'",
+              "script-src 'self'",
+              "style-src 'self' 'unsafe-inline'",
+              "font-src 'self'",
+              "img-src 'self' blob: data:",
+              "media-src 'self' blob:",
+              "worker-src 'self' blob:",
+              "manifest-src 'self'",
+              "connect-src 'self'" + accountOrigin,
+              "base-uri 'none'",
+              "form-action 'none'",
+              "object-src 'none'",
+            ].join('; '),
           },
           injectTo: 'head-prepend',
         }];
@@ -162,31 +105,16 @@ function browserPolicy(mode) {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: command === 'build' 
-    ? [browserPolicy(mode), offlineApp(), sriPlugin(), copyHeaders()] 
-    : [previewAssetPolicy()],
+  plugins: command === 'build' ? [browserPolicy(mode), offlineApp()] : [previewAssetPolicy()],
   worker: { format: 'es' },
   build: {
     target: 'es2022',
     rolldownOptions: {
       onwarn(warning, warn) {
+        // This app runs entirely in the browser, without React server boundaries.
         if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.message.includes('use client')) return;
         warn(warning);
       },
     },
   },
 }));
-
-function copyHeaders() {
-  return {
-    name: 'docspace-copy-headers',
-    apply: 'build',
-    generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: '_headers',
-        source: readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf8'),
-      });
-    },
-  };
-}
