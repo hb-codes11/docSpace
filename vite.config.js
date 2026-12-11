@@ -115,6 +115,11 @@ function browserPolicy(mode) {
     accountOrigin = ' ' + url.origin;
   }
 
+  // In production, allow Supabase if configured, otherwise allow https: for Supabase
+  const connectSrc = accountOrigin 
+    ? `"connect-src 'self'" + accountOrigin`
+    : `"connect-src 'self' https:"`;
+
   return {
     name: 'docspace-browser-policy',
     apply: 'build',
@@ -134,12 +139,10 @@ function browserPolicy(mode) {
               "media-src 'self' blob:",
               "worker-src 'self' blob:",
               "manifest-src 'self'",
-              "connect-src 'self'" + accountOrigin,
+              connectSrc,
               "base-uri 'none'",
               "form-action 'none'",
               "object-src 'none'",
-              "cross-origin-opener-policy: same-origin",
-              "cross-origin-embedder-policy: require-corp",
             ].join('; '),
           },
           injectTo: 'head-prepend',
@@ -150,16 +153,31 @@ function browserPolicy(mode) {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: command === 'build' ? [browserPolicy(mode), offlineApp(), sriPlugin()] : [previewAssetPolicy()],
+  plugins: command === 'build' 
+    ? [browserPolicy(mode), offlineApp(), sriPlugin(), copyHeaders()] 
+    : [previewAssetPolicy()],
   worker: { format: 'es' },
   build: {
     target: 'es2022',
     rolldownOptions: {
       onwarn(warning, warn) {
-        // This app runs entirely in the browser, without React server boundaries.
         if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.message.includes('use client')) return;
         warn(warning);
       },
     },
   },
 }));
+
+function copyHeaders() {
+  return {
+    name: 'docspace-copy-headers',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: '_headers',
+        source: readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf8'),
+      });
+    },
+  };
+}
