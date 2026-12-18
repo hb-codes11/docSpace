@@ -3,15 +3,15 @@
 }
 
 .audit-header {
-  margin: 28px 0 26px;
+  margin: 26px 0 24px;
   max-width: 66ch;
 }
 .audit-header h1 {
   margin: 0 0 8px;
   font-family: 'Bricolage Grotesque', sans-serif;
-  font-size: clamp(30px, 4.5vw, 50px);
-  font-weight: 600;
-  line-height: 1.08;
+  font-size: clamp(32px, 4.5vw, 52px);
+  font-weight: 700;
+  line-height: 1.06;
   letter-spacing: -0.03em;
 }
 .audit-header p,
@@ -31,7 +31,7 @@
 .audit-card {
   min-width: 0;
   padding: 22px;
-  border: 1px solid var(--line);
+  border: 1.5px solid var(--ink);
   border-radius: var(--radius-md);
   background: var(--paper);
 }
@@ -44,14 +44,14 @@
 }
 .audit-card-heading svg {
   color: var(--accent);
-  stroke-width: 1.75;
+  stroke-width: 1.85;
 }
 .audit-card h2,
 .audit-data h2 {
   margin: 0;
   font-family: 'Bricolage Grotesque', sans-serif;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 .audit-card p,
@@ -84,12 +84,14 @@
 .audit-status,
 .audit-card p.audit-status {
   display: inline-block;
-  padding: 3px 9px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-xs);
   color: var(--muted);
   background: var(--surface-raised);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 .audit-card p.audit-status {
@@ -99,11 +101,13 @@
 .audit-status[data-state='pass'],
 .audit-card p.audit-status[data-state='pass'] {
   background: var(--success-light);
+  border-color: var(--success);
   color: var(--success);
 }
 .audit-status[data-state='review'],
 .audit-card p.audit-status[data-state='review'] {
   background: color-mix(in srgb, var(--danger) 12%, var(--paper));
+  border-color: var(--danger);
   color: var(--danger);
 }
 
@@ -112,6 +116,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 24px;
   padding-top: 24px;
-  border-top: 1px solid var(--line);
+  border-top: 1.5px solid var(--ink);
 }
 .audit-data h2 { margin-bottom: 6px; }
