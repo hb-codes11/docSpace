@@ -59,7 +59,7 @@ function Wordmark({ select }) {
   const { dark } = useTheme(select);
   return (
     <TechText text="docSpace" fontFamily="Bricolage Grotesque" fontWeight={600} fontSize={116}
-      letterSpacing={-0.04} align="left" color="currentColor" accentColor={dark ? '#a5c0ff' : '#235cda'}
+      letterSpacing={-0.04} align="left" color="currentColor" accentColor={dark ? '#e87a5f' : '#c84b31'}
       labels={false} guides={false} specks={0} sweep={false} reach={140} draggable bounce={0.2} />
   );
 }
