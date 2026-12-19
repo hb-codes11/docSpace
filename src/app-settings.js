@@ -10,7 +10,8 @@ export function bindTheme(select, onChange) {
   const apply = () => {
     const dark = select.value === 'dark' || (select.value === 'system' && system.matches);
     root.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#121b27' : '#f3f6fa';
+    const color = getComputedStyle(root).getPropertyValue('--surface-soft').trim();
+    document.querySelector('meta[name="theme-color"]').content = color;
     onChange(dark);
   };
   select.onchange = () => {

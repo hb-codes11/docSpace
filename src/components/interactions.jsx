@@ -56,10 +56,11 @@ function ThemeControl({ select }) {
 }
 
 function Wordmark({ select }) {
-  const { dark } = useTheme(select);
+  useTheme(select);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
   return (
     <TechText text="docSpace" fontFamily="Bricolage Grotesque" fontWeight={600} fontSize={116}
-      letterSpacing={-0.04} align="left" color="currentColor" accentColor={dark ? '#e87a5f' : '#c84b31'}
+      letterSpacing={-0.04} align="left" color="currentColor" accentColor={accent}
       labels={false} guides={false} specks={0} sweep={false} reach={140} draggable bounce={0.2} />
   );
 }
