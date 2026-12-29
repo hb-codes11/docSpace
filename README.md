@@ -110,3 +110,7 @@ Rebuild after changing these variables. For a live account rollout, verify email
 I’m building docSpace as a personal project and plan to expand it over time. The [roadmap](ROADMAP.md) tracks future improvements, including form filling, on-device OCR, and better Word conversion. Visual signatures and offline installation are available now.
 
 Found a bug? [Open an issue](https://github.com/hb-codes11/docSpace/issues/new) with the tool, browser, and steps to reproduce. Use a synthetic sample if a document is needed to reproduce it.
+
+## Local performance profiling
+
+From the repository root, run `npm ci` with development dependencies and then `npm run profile`. This runs Fast Anything 1.8.1 against PDF operations using the in-memory fixtures in tests/pdf.test.js. It does not measure page loads or run in the deployed app. The local `.fast/` directory is ignored by Git. Check `.fast/app.log` for workload output.
